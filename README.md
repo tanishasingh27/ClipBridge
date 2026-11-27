@@ -11,7 +11,6 @@ ClipBridge/
 ├── run.bat                  ← run the app
 ├── make-installer.bat       ← make installer\ClipBridge-1.0.0.exe
 ├── README.md                ← this file
-└── VIVA_NOTES.md            ← explanation of everything for the viva
 ```
 
 ## 1. One-time setup (tonight)
