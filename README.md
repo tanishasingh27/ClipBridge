@@ -1,56 +1,122 @@
-# ClipBridge — LAN Clipboard Sharing (Roll No. 263)
+# ClipBridge — LAN Clipboard Sharing
 
-Copy text on one computer and get it on another computer's clipboard over the LAN.
+Copy text on one computer and paste it on another over the local network (LAN / Wi-Fi). A Java Swing desktop application built as a Java course project (Roll No. 263).
 
-## Folder layout
-```
+Download: ClipBridge-Setup-1.0.0.exe (Windows installer, ~2 MB)
+
+Features
+Host or Join: one computer hosts the server; others join with its IP address and port (default 5050)
+Send text or clipboard: type, paste, or send whatever is copied (Ctrl+C) with one click
+Auto-copy on receive: received text goes straight into the clipboard, so just press Ctrl+V
+Send to everyone or to one user: choose the receiver from the "Send to" list
+Multiple clients: any number of computers can be connected at once
+Online users list and a server log on the host
+Desktop notifications when a clip arrives
+History: every sent and received clip is saved with sender, receiver and time; double-click an item to copy it again
+Error handling: wrong IP, server not running, port in use, duplicate or empty names, invalid port, and server shutdown are all reported with clear messages
+Java concepts used
+Concept	Where
+OOP (classes, inheritance, interface, encapsulation, enum)	Message, ClientListener, ClipServer/ClientHandler extends Thread, windows extends JFrame
+Socket programming (TCP)	ServerSocket in ClipServer, Socket in ClipClient
+Multithreading and synchronization	One thread per client, reader thread on each client, synchronized methods
+Collections and generics	LinkedHashMap for online users, ArrayList for history and user lists
+Serialization	Message implements Serializable, sent with ObjectOutputStream/ObjectInputStream
+File handling	History saved to and loaded from a .dat file (HistoryStore)
+Exception handling	try/catch, multi-catch, finally, try-with-resources
+Swing GUI and event handling	JFrame, JList, JComboBox, listeners, adapter classes, SwingUtilities.invokeLater
+AWT clipboard and system tray	Toolkit.getSystemClipboard(), TrayIcon
+How it works
+ Client (Laptop A)                                Client (Laptop B)
+ ClientWindow + ClipClient                        ClientWindow + ClipClient
+          │                                                ▲
+          │  Message (serialized object over TCP)          │
+          ▼                                                │
+   ┌──────────────────────── ClipServer (port 5050) ───────┴───┐
+   │  one ClientHandler thread per connected client            │
+   │  online users kept in a LinkedHashMap                     │
+   │  routeClip(): forward to everyone or to one chosen user   │
+   └───────────────────────────────────────────────────────────┘
+The sender's text is wrapped in a Message object and written to the socket.
+On the server, that client's ClientHandler thread reads it and calls routeClip().
+The server forwards it to everyone (except the sender) or to the chosen user.
+The receiver's reader thread gets the message; the window shows it, copies it to the clipboard, adds it to history and shows a notification.
+Project structure
 ClipBridge/
-├── src/clipbridge/          ← all Java code (+ logo.png used inside the app)
-├── resources/               ← logo.png, clipbridge.ico (icon for the .exe)
-├── build.bat                ← compile + make dist\ClipBridge.jar
-├── run.bat                  ← run the app
-├── make-installer.bat       ← make installer\ClipBridge-1.0.0.exe
-├── README.md                ← this file
-```
+├── src/clipbridge/
+│   ├── ClipBridge.java        main() entry point, logo, colours, shared UI helpers
+│   ├── StartWindow.java       first screen: name, IP, port, Host / Join
+│   ├── ServerWindow.java      host screen: IP to share, online users, server log
+│   ├── ClientWindow.java      main screen: send, receive, history, online users
+│   ├── ClipServer.java        server: accepts clients, keeps user list, routes clips
+│   ├── ClientHandler.java     server side: one thread per connected client
+│   ├── ClipClient.java        client side: connects to the server, sends and receives
+│   ├── ClientListener.java    interface: events from ClipClient to the window
+│   ├── Message.java           the serializable message sent over the network
+│   ├── HistoryStore.java      saves and loads clip history to a file
+│   └── logo.png               logo used inside the app
+├── resources/                 logo.png, clipbridge.ico (application icon)
+├── build.bat                  compile and create dist\ClipBridge.jar
+├── run.bat                    run the app from the jar
+├── make-small-exe.bat         build the small Windows installer (Launch4j + Inno Setup)
+├── launch4j.xml               Launch4j config: wraps the jar into ClipBridge.exe
+├── ClipBridge-setup.iss       Inno Setup script for the installer
+├── make-installer.bat         alternative: self-contained installer with jpackage (larger, includes Java)
+└── README.md
+Requirements
+Windows 10/11
+Java 21 or newer (JDK to build; JRE or JDK to run)
+For the small installer: Launch4j 3.50 and Inno Setup
+Build and run
 
-## 1. One-time setup (tonight)
-1. Extract the zip to a simple path, e.g. `D:\ClipBridge` (no spaces is safest).
-2. **VS Code:** open the folder (File → Open Folder). Install the extension **"Extension Pack for Java"** (Microsoft) when VS Code suggests it — this gives colour/IntelliSense. You don't need VS Code to build; the .bat files do it.
-3. **WiX Toolset 3.14** (needed only for the .exe installer):
-   - Download `wix314.exe` from https://github.com/wixtoolset/wix3/releases → install.
-   - Close and reopen cmd, then check: `candle -?` should print help.
+Open cmd in the project folder:
 
-## 2. Build and run
-Open **cmd** in the folder (type `cmd` in File Explorer's address bar → Enter):
-```
 build.bat
 run.bat
-```
-Run `run.bat` twice to get two windows on one PC.
 
-## 3. Make the installer
-```
-make-installer.bat
-```
-Output: `installer\ClipBridge-1.0.0.exe` → double-click → install → open **ClipBridge** from Start menu/desktop.
-If WiX is missing it still makes `installer\ClipBridge\ClipBridge.exe` (portable, no install needed).
+build.bat compiles the code into out\ and creates dist\ClipBridge.jar. Run run.bat twice to open two instances on one PC.
 
-**Test the INSTALLED app before the review** (the PDF requires this).
+Create the installer
+make-small-exe.bat
 
-## 4. Demo script
-**One PC (two instances):**
-1. Window 1: name `Archit` → **Host a Session**. Server window + your client window open.
-2. Window 2: name `Rahul`, IP `localhost` → **Join Session**.
-3. In Notepad copy some text (Ctrl+C) → in Rahul's window click **Send My Clipboard** → Archit gets a notification, text is auto-copied → Ctrl+V in Notepad. 
-4. Show: Send to a specific user, History (double-click copies), Online list, Server log.
-5. Error handling: Join with wrong IP / a name already used / empty name / port `abc`. Stop server → clients show "Disconnected".
-6. Close and reopen → history is still there (saved file).
+Output:
 
-**Two PCs:**
-1. Both on the **same Wi-Fi / hotspot**. PC-1 clicks **Host**; the server window shows its IP (e.g. `192.168.1.5`).
-2. When Windows Firewall asks → tick **Private networks** → **Allow access**.
-3. PC-2 enters that IP → **Join**.
-4. If it times out: college Wi-Fi often blocks device-to-device traffic → use a **mobile hotspot** for both laptops.
+exe\ClipBridge.exe — the application
+installer\ClipBridge-Setup-1.0.0.exe — the installer (~2 MB), creates Start menu and optional desktop shortcuts
 
-## History file
-`C:\Users\<you>\ClipBridge\history_<name>.dat`
+The app uses the Java already installed on the PC. If Java 21+ is not found, it shows a message with a download link.
+
+make-installer.bat is an alternative that uses jpackage (needs WiX Toolset 3.14) and bundles Java inside, so it works without Java installed but the installer is much larger.
+
+Usage
+
+On one PC (two instances):
+
+Window 1: enter a name, e.g. Tanisha → Host a Session. The server window and a client window open.
+Window 2: name Riya, IP localhost, port 5050 → Join Session.
+Copy some text (Ctrl+C) → click Send My Clipboard → the other window gets a notification and the text is in its clipboard → press Ctrl+V anywhere.
+
+On two PCs:
+
+Connect both PCs to the same Wi-Fi or mobile hotspot.
+PC 1 clicks Host a Session; the server window shows its IP, e.g. 192.168.1.5.
+If Windows Firewall asks, tick Private networks → Allow access.
+PC 2 enters that IP and port 5050 → Join Session.
+Troubleshooting
+Problem	Fix
+"Timed out" when joining	Check the IP and that both PCs are on the same network. Some college/office Wi-Fi blocks device-to-device traffic; use a mobile hotspot.
+"Port already in use"	Another program (or another ClipBridge host) is using port 5050. Close it, or use another port (1024–65535) on both host and clients.
+"Username already in use"	Names are not case-sensitive (Riya = riya). Pick another name.
+App does not start after install	Install Java 21 or newer and try again.
+History file
+
+Saved per user at C:\Users\<you>\ClipBridge\history_<name>.dat (newest 200 clips). Clear History in the app empties it.
+
+Limitations and future scope
+Text only → support images and files
+Server IP must be typed → auto-discover the host with a UDP broadcast
+No encryption → use SSL sockets
+History in a local file → store it in a database with JDBC
+LAN only → a public server for use over the internet
+Author
+
+Tanisha — Roll No. 263
